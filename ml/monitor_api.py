@@ -8,17 +8,18 @@ it only reads the CHESS Signals archive; nothing is sent to the beamline).
                                                  # automatic energy/gain
 
 Endpoints
-    /qm2monitor/                    status page (auto-refreshes), plot and history
-    /qm2monitor/api/status          latest status as JSON
-    /qm2monitor/api/check?hours=48&end=2026-11-13T18:00&energy=20&gain=5e-7
+    /                    status page (auto-refreshes), plot and history
+    /api/status          latest status as JSON
+    /api/check?hours=48&end=2026-11-13T18:00&energy=20&gain=5e-7
                          run the checks for any window now (JSON)
-    /qm2monitor/plot.png            latest plot
-    /qm2monitor/api/history         the run log (monitor_log.csv) as JSON
+    /plot.png            latest plot
+    /api/history         the run log (monitor_log.csv) as JSON
 The checks and limits are those of ml/beamline_monitor.py. The server binds
 to 127.0.0.1 (this computer only) unless --host is given.
 """
 from __future__ import annotations
 
+import os
 import argparse
 import csv
 import datetime as dt
@@ -45,7 +46,9 @@ COLOR = {"OK": "#1b8a3a", "WARN": "#b07800", "ALERT": "#c62828",
          "INFO": "#2a78d6",
          "n/a": "#666666"}
 
+prefix = os.getenv("QM2_MONITOR_PREFIX", "/")
 app = FastAPI(title="QM2 beamline monitor",
+              root_path=prefix,
               description="Read-only condition monitor from the CHESS "
                           "Signals archive (ml/beamline_monitor.py checks).")
 
@@ -121,13 +124,13 @@ def loop():
         time.sleep(min(CFG["fast"], CFG["refresh"]) * 60)
 
 
-@app.get("/qm2monitor/api/status")
+@app.get("/api/status")
 def api_status():
     with LOCK:
         return dict(STATE)
 
 
-@app.get("/qm2monitor/api/check")
+@app.get("/api/check")
 def api_check(hours: float = 24.0, end: str | None = None,
               energy: float | None = None, gain: float | None = None):
     if not 0 < hours <= 24 * 60:
@@ -138,7 +141,7 @@ def api_check(hours: float = 24.0, end: str | None = None,
         raise HTTPException(400, str(e))
 
 
-@app.get("/qm2monitor/plot.png")
+@app.get("/plot.png")
 def plot():
     f = CFG["out"] / "monitor_latest.png"
     if not f.exists():
@@ -146,7 +149,7 @@ def plot():
     return FileResponse(f, media_type="image/png")
 
 
-@app.get("/qm2monitor/api/history")
+@app.get("/api/history")
 def history(last: int = 200):
     f = CFG["out"] / "monitor_log.csv"
     if not f.exists():
@@ -264,7 +267,7 @@ def _chip(status):
             f"{html.escape(status)}</span>")
 
 
-@app.get("/qm2monitor/", response_class=HTMLResponse)
+@app.get("/", response_class=HTMLResponse)
 def page():
     with LOCK:
         st = dict(STATE)
@@ -342,7 +345,7 @@ def page():
                 if exp else "")
     reload_s = 10 if starting else 60
     plot = ("" if starting else
-            f"<h2>Last {CFG['hours']:g} h</h2><figure><img src='/qm2monitor/plot.png?t="
+            f"<h2>Last {CFG['hours']:g} h</h2><figure><img src='/plot.png?t="
             f"{time.time():.0f}' alt='Vacuum, roughing line, ic1, ic2/ic1, "
             f"mostab and cryostat over the window'><figcaption>Dashed lines: "
             f"warning (yellow) and alarm (red) limits. Gaps: shutter closed "
@@ -453,9 +456,9 @@ green OK, yellow WARN, red ALERT. Hover for the time.</div>
 <footer>Read only: values come from the CHESS Signals archive; nothing is
 sent to the beamline. Limits are set from normal 2026-3 operation.
 Questions about a warning: ask the QM2 beamline staff.
-Data for scripts: <a href="/qm2monitor/api/status">/qm2monitor/api/status</a> ·
-<a href="/qm2monitor/api/history">/qm2monitor/api/history</a> ·
-/qm2monitor/api/check?hours=48</footer>
+Data for scripts: <a href="/api/status">/api/status</a> ·
+<a href="/api/history">/api/history</a> ·
+/api/check?hours=48</footer>
 </main></body></html>"""
 
 
