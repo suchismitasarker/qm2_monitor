@@ -19,6 +19,7 @@ to 127.0.0.1 (this computer only) unless --host is given.
 """
 from __future__ import annotations
 
+import os
 import argparse
 import csv
 import datetime as dt
@@ -45,10 +46,13 @@ COLOR = {"OK": "#1b8a3a", "WARN": "#b07800", "ALERT": "#c62828",
          "INFO": "#2a78d6",
          "n/a": "#666666"}
 
+prefix = os.getenv("QM2_MONITOR_PREFIX", "").rstrip("/")
 app = FastAPI(title="QM2 beamline monitor",
+              root_path=prefix,
               description="Read-only condition monitor from the CHESS "
                           "Signals archive (ml/beamline_monitor.py checks).")
 
+base = app.root_path.rstrip("/")   # "/id4b/qm2monitor"
 
 def run_checks(hours, end=None, energy=None, gain=None, write=True):
     t1 = dt.datetime.fromisoformat(end) if end else dt.datetime.now()
@@ -342,7 +346,7 @@ def page():
                 if exp else "")
     reload_s = 10 if starting else 60
     plot = ("" if starting else
-            f"<h2>Last {CFG['hours']:g} h</h2><figure><img src='/plot.png?t="
+            f"<h2>Last {CFG['hours']:g} h</h2><figure><img src='{base}/plot.png?t="
             f"{time.time():.0f}' alt='Vacuum, roughing line, ic1, ic2/ic1, "
             f"mostab and cryostat over the window'><figcaption>Dashed lines: "
             f"warning (yellow) and alarm (red) limits. Gaps: shutter closed "
@@ -453,8 +457,8 @@ green OK, yellow WARN, red ALERT. Hover for the time.</div>
 <footer>Read only: values come from the CHESS Signals archive; nothing is
 sent to the beamline. Limits are set from normal 2026-3 operation.
 Questions about a warning: ask the QM2 beamline staff.
-Data for scripts: <a href="/api/status">/api/status</a> ·
-<a href="/api/history">/api/history</a> ·
+Data for scripts: <a href="{base}/api/status">/api/status</a> ·
+<a href="{base}/api/history">/api/history</a> ·
 /api/check?hours=48</footer>
 </main></body></html>"""
 
